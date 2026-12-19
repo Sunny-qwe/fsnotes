@@ -25,16 +25,21 @@ jobs:
       - name: Patch FSNotes iOS deployment target to 17.0
         run: |
           python3 - << 'EOF'
-          import re
           path = "FSNotes.xcodeproj/project.pbxproj"
           with open(path, "r", encoding="utf-8") as f:
               text = f.read()
-          pattern = r'(IPHONEOS_DEPLOYMENT_TARGET = )18\.0;(\s+LD_RUNPATH_SEARCH_PATHS = \([^)]+\);\s+MARKETING_VERSION = [^;]+;\s+PRODUCT_BUNDLE_IDENTIFIER = "co\.fluder\.mobile\.FSNotes-iOS";)'
-          new_text, count = re.subn(pattern, r'\g<1>17.0;\g<2>', text)
+          parts = text.split("buildSettings = {")
+          count = 0
+          for i in range(1, len(parts)):
+              block_end = parts[i].find("};")
+              block = parts[i][:block_end]
+              if 'PRODUCT_BUNDLE_IDENTIFIER = "co.fluder.mobile.FSNotes-iOS";' in block and "IPHONEOS_DEPLOYMENT_TARGET = 18.0;" in block:
+                  parts[i] = block.replace("IPHONEOS_DEPLOYMENT_TARGET = 18.0;", "IPHONEOS_DEPLOYMENT_TARGET = 17.0;") + parts[i][block_end:]
+                  count += 1
           print(f"Patched {count} occurrences of IPHONEOS_DEPLOYMENT_TARGET to 17.0")
           assert count >= 1, "Failed to patch IPHONEOS_DEPLOYMENT_TARGET"
           with open(path, "w", encoding="utf-8") as f:
-              f.write(new_text)
+              f.write("buildSettings = {".join(parts))
           EOF
 
       - name: Build FSNotes iOS (Unsigned)
