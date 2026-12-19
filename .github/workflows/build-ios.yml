@@ -1,0 +1,53 @@
+name: Build FSNotes iOS IPA
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-ios:
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Build FSNotes iOS (Unsigned)
+        run: |
+          xcodebuild -project FSNotes.xcodeproj \
+            -scheme "FSNotes iOS" \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            clean build
+
+      - name: Package IPA
+        run: |
+          APP_PATH=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name "*.app" | head -n 1)
+          if [ -z "$APP_PATH" ]; then
+            echo "Error: .app not found!"
+            exit 1
+          fi
+          mkdir -p Payload
+          cp -r "$APP_PATH" Payload/
+          zip -r FSNotes-iOS-unsigned.ipa Payload
+
+      - name: Upload Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: FSNotes-iOS-unsigned
+          path: FSNotes-iOS-unsigned.ipa
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="ios-$(date +'%Y%m%d-%H%M%S')"
+          gh release create "$TAG" FSNotes-iOS-unsigned.ipa \
+            --title "FSNotes iOS ($TAG)" \
+            --notes "Unsigned iOS IPA built via GitHub Actions."
